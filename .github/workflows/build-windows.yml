@@ -177,7 +177,7 @@ jobs:
 
       - name: Build js.exe and ruyijs_client.dll
         run: |
-          python tools/build.py --donor-obj obj/js --toolchain-bin "$env:MOZBUILD_STATE_PATH\clang\bin" --firefox-gfx-obj obj/firefox-parts
+          python tools/build.py --donor-obj obj/js --toolchain-bin "$env:MOZBUILD_STATE_PATH\clang\bin" --firefox-gfx-obj obj/firefox-parts --no-incremental
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem dist | Format-Table Name, Length
 
