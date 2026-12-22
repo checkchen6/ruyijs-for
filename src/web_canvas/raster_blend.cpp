@@ -6,11 +6,12 @@
 
 namespace ruyijs::web_canvas::raster {
 namespace {
-inline uint8_t Div255(uint32_t value) { return uint8_t((value + 255) / 256); }
-inline uint8_t Div255Accurate(uint32_t value) {
-  value += 128;
-  return uint8_t((value + value / 256) / 256);
-}
+// 二开(2026-12-18):DataDome canvas 指纹对齐。
+// 原 Div255Accurate 用 +128 四舍五入,导致半透明混合像素比真 Firefox 高 1
+// (ruyijs 231,76,60 vs Firefox 230,75,59),hash 完全不同 → b=3。
+// 改为和真 Firefox GPU Skia 一致的截断除法。
+inline uint8_t Div255(uint32_t value) { return uint8_t(value / 255); }
+inline uint8_t Div255Accurate(uint32_t value) { return uint8_t(value / 255); }
 inline uint8_t Inv(uint8_t value) { return uint8_t(255 - value); }
 inline uint32_t Max(uint32_t a, uint32_t b) { return a > b ? a : b; }
 inline uint32_t Min(uint32_t a, uint32_t b) { return a < b ? a : b; }
@@ -69,3 +70,5 @@ uint8_t Blitter::MixAlpha(uint8_t srcAlpha, uint8_t dstAlpha) const {
   }
 }
 }  // namespace ruyijs::web_canvas::raster
+
+// build trigger

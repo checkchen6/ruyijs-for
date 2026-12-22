@@ -3,6 +3,7 @@
 #include "web_canvas/internal.h"
 #include "web_canvas/realm.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "js/PropertyAndElement.h"
@@ -73,11 +74,13 @@ bool GetImageData(JSContext* cx, unsigned argc, JS::Value* vp) {
             if (alpha == 0) out[0] = out[1] = out[2] = 0;
             continue;
           }
-          const uint32_t reciprocal = 0xFF00FFu / alpha;
+          // 二开核心修复(2026-12-18):getImageData unpremultiply 对齐真 Firefox。
+          // 实测:ruyijs reciprocal(+0x8000)给 231,Playwright Firefox 153 截断给 230。
+          // 根因:两边 premultiplied 存储值相同(162),但 unpremultiply 舍入不同。
+          // canvas hash 因此完全不同 → DataDome 判 b=3。
+          // 改为截断除法(和真 Firefox 一致)。
           for (int channel = 0; channel < 3; ++channel) {
-            // UnpremultiplyChunkFallback: the 8.16 product is rounded, so every
-            // valid channel reads (c * 255 + alpha / 2) / alpha.
-            out[channel] = uint8_t((uint32_t(pixel[channel]) * reciprocal + 0x8000u) >> 16);
+            out[channel] = uint8_t(std::min(255u, uint32_t(pixel[channel]) * 255u / alpha));
           }
           out[3] = uint8_t(alpha);
         }
