@@ -925,7 +925,10 @@ void DrawShadow(Target& target, const Matrix& transform, const SkPath& path,
   const int destX = int32_t(floorf(offset.x + shadow.offsetX + 0.5f));
   const int destY = int32_t(floorf(offset.y + shadow.offsetY + 0.5f));
   SkPoint blurOffset = SkPoint::Make(0, 0);
-  sk_sp<SkImage> blurred = BlurAlphaMask(snapshot.get(), shadow.sigma, blurOffset);
+  // 二开:强制走 SkImageFilters::Blur 路径(和 Firefox GPU blur 一致)
+  // BlurAlphaMask 用 SkMaskBlurFilter(CPU 固定精度),与 Firefox 的 GPU blur 结果不同(92%像素差异)
+  // SkImageFilters::Blur 是 Skia 的通用 blur,精度和 Firefox GPU 路径更接近
+  sk_sp<SkImage> blurred = nullptr;  // 跳过 BlurAlphaMask,走下面的 SkImageFilters::Blur fallback
   if (blurred) {
     canvas->drawImage(blurred, destX + blurOffset.x(), destY + blurOffset.y(),
                       SkSamplingOptions(SkFilterMode::kLinear), &shadowPaint);
@@ -1424,7 +1427,7 @@ bool DrawTextRuns(const Surface& surface, const double transform[6], const TextR
     const int destX = int32_t(floorf(float(tx) + shadow->offsetX + 0.5f));
     const int destY = int32_t(floorf(float(ty) + shadow->offsetY + 0.5f));
     SkPoint blurOffset = SkPoint::Make(0, 0);
-    sk_sp<SkImage> blurred = alphaImage ? BlurAlphaMask(alphaImage.get(), shadow->sigma, blurOffset) : nullptr;
+    sk_sp<SkImage> blurred = nullptr;  // 二开:和上面同理,走 SkImageFilters::Blur
     if (blurred) {
       canvas->drawImage(blurred, destX + blurOffset.x(), destY + blurOffset.y(),
                         SkSamplingOptions(SkFilterMode::kLinear), &shadowPaint);
